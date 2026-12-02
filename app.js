@@ -7,6 +7,15 @@ const money = n => new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP
 sessionStorage.removeItem(TOKEN_KEY); let products=[], category="Todos", cart={}, adminToken="", selectedVariants={};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function productTitle(p) {
+  const name = String(p.name || "").trim();
+  const tone = String(p.tone || "").trim();
+  if (!tone) return name;
+  const suffix = " TONO " + tone;
+  return normalize(name).endsWith(normalize(suffix))
+    ? name.slice(0, -suffix.length).trim()
+    : name;
+}
 const imageUrl = key => key ? API_BASE+"/api/image?key="+encodeURIComponent(key) : "https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3";
 function fromApi(p){return {id:p.id,ref:p.reference,name:p.name,cat:p.category||"Otros",tone:p.tone||"",description:p.description||"",price:Number(p.price)||0,stock:Number(p.stock)||0,image_key:p.image_key||"",image_key_2:p.image_key_2||"",img:imageUrl(p.image_key),img2:p.image_key_2?imageUrl(p.image_key_2):""}}
 async function api(path, options={}){const headers=new Headers(options.headers||{});if(adminToken)headers.set("Authorization","Bearer "+adminToken);const response=await fetch(API_BASE+path,{...options,headers});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||data.error||("Error HTTP "+response.status));return data}
@@ -37,7 +46,7 @@ function renderProducts(){
  $("products").innerHTML=groups.map(group=>{
   const p=selectedVariant(group),hasTones=group.variants.filter(v=>v.tone);
   const toneControls=hasTones.length>1?'<div class="tone-picker" aria-label="Seleccionar tono">'+group.variants.map(v=>v.tone?'<button type="button" class="tone-chip '+(String(v.id)===String(p.id)?"active":"")+'" data-tone="'+esc(group.key)+'" data-variant="'+esc(v.id)+'" title="'+esc(v.tone)+'">'+esc(v.tone)+'</button>':"").join("")+'</div>':"";
-  return '<article class="card" data-card-ref="'+esc(group.key)+'"><button class="product-open" type="button" data-detail="'+esc(p.id)+'" aria-label="Ver detalles de '+esc(p.name)+'"><img src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy" onerror="this.src=\'https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3\'"><span class="detail-hint">Ver producto '+(p.img2?'· 2 fotos':'· Detalles')+' ↗</span></button><div class="info"><small>'+esc(p.cat)+" · "+esc(p.ref)+'</small><h3>'+esc(p.name)+'</h3>'+toneControls+'<p class="variant-description">'+(p.tone?"Tono: "+esc(p.tone):esc(p.description||""))+'</p><div class="row"><b>'+money(p.price)+'</b><button class="add" data-add="'+esc(p.id)+'" '+(p.stock<=0?"disabled":"")+">"+(p.stock>0?"＋":"–")+'</button></div><div class="stock">'+(p.stock>0?"Disponible · "+p.stock:"Agotado")+"</div></div></article>";
+  return '<article class="card" data-card-ref="'+esc(group.key)+'"><button class="product-open" type="button" data-detail="'+esc(p.id)+'" aria-label="Ver detalles de '+esc(productTitle(p))+'"><img src="'+esc(p.img)+'" alt="'+esc(productTitle(p))+'" loading="lazy" onerror="this.src=\'https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3\'"><span class="detail-hint">Ver producto '+(p.img2?'· 2 fotos':'· Detalles')+' ↗</span></button><div class="info"><small>'+esc(p.cat)+" · "+esc(p.ref)+'</small><h3>'+esc(productTitle(p))+'</h3>'+toneControls+'<p class="variant-description">'+(p.tone?"Tono: "+esc(p.tone):esc(p.description||""))+'</p><div class="row"><b>'+money(p.price)+'</b><button class="add" data-add="'+esc(p.id)+'" '+(p.stock<=0?"disabled":"")+">"+(p.stock>0?"＋":"–")+'</button></div><div class="stock">'+(p.stock>0?"Disponible · "+p.stock:"Agotado")+"</div></div></article>";
  }).join("")||"<p>No hay productos que coincidan con tu búsqueda.</p>";
  document.querySelectorAll("[data-tone]").forEach(button=>button.onclick=()=>{
   selectedVariants[button.dataset.tone]=button.dataset.variant;
@@ -47,7 +56,7 @@ function renderProducts(){
   const p=products.find(x=>String(x.id)===button.dataset.add);
   if(p&&(cart[p.id]||0)<p.stock)cart[p.id]=(cart[p.id]||0)+1;
   renderCart();
-  if(p)showToast((p.name+(p.tone?" · "+p.tone:""))+" agregado a tu bolsa");
+  if(p)showToast((productTitle(p)+(p.tone?" · "+p.tone:""))+" agregado a tu bolsa");
   $("count").classList.remove("bump");void $("count").offsetWidth;$("count").classList.add("bump");
  });
  const productGrid=$("products");
@@ -90,15 +99,15 @@ function openProductDetail(id){
   p=variant;
   const images=[p.img,...(p.img2?[p.img2]:[])];
   $("detailReference").textContent="GLOW 3 · "+p.ref;
-  $("detailTitle").textContent=p.name;
+  $("detailTitle").textContent=productTitle(p);
   $("detailDescription").textContent=p.description||"Pronto agregaremos más información de este producto.";
   $("detailPrice").textContent=money(p.price);
   $("detailStock").textContent=p.stock>0?"Disponible · "+p.stock+" unidades":"Agotado";
   $("detailAdd").disabled=p.stock<=0;
   $("detailAdd").onclick=()=>{
-   if((cart[p.id]||0)<p.stock){cart[p.id]=(cart[p.id]||0)+1;renderCart();showToast(p.name+(p.tone?" · "+p.tone:"")+" agregado a tu bolsa");modal.hidden=true;drawer(true)}
+   if((cart[p.id]||0)<p.stock){cart[p.id]=(cart[p.id]||0)+1;renderCart();showToast(productTitle(p)+(p.tone?" · "+p.tone:"")+" agregado a tu bolsa");modal.hidden=true;drawer(true)}
   };
-  const main=$("detailMainImage");main.src=images[0];main.alt=p.name;
+  const main=$("detailMainImage");main.src=images[0];main.alt=productTitle(p);
   main.onclick=()=>openImageLightbox(main.src,main.alt);main.title="Haz clic para ampliar la imagen";
   $("detailThumbs").innerHTML=images.map((src,i)=>'<button type="button" class="detail-thumb '+(i===0?"active":"")+'" data-image-index="'+i+'" aria-label="Ver fotografía '+(i+1)+'"><img src="'+esc(src)+'" alt=""></button>').join("");
   $("detailThumbs").querySelectorAll("[data-image-index]").forEach(btn=>btn.onclick=()=>{main.src=images[Number(btn.dataset.imageIndex)];$("detailThumbs").querySelectorAll(".detail-thumb").forEach(x=>x.classList.toggle("active",x===btn))});
@@ -120,7 +129,7 @@ function renderCart(){
  $("count").textContent=qty;if($("countNav"))$("countNav").textContent=qty;
  $("items").innerHTML=entries.length?entries.map(([id,n])=>{
   const p=products.find(x=>String(x.id)===id);
-  return '<div class="cartline"><img src="'+esc(p.img)+'"><div><b>'+esc(p.name)+'</b><p>'+(p.tone?"Tono: "+esc(p.tone)+" · ":"")+money(p.price)+'</p><button data-dec="'+esc(id)+'">−</button> '+n+' <button data-inc="'+esc(id)+'">+</button></div><b>'+money(p.price*n)+"</b></div>";
+  return '<div class="cartline"><img src="'+esc(p.img)+'"><div><b>'+esc(productTitle(p))+'</b><p>'+(p.tone?"Tono: "+esc(p.tone)+" · ":"")+money(p.price)+'</p><button data-dec="'+esc(id)+'">−</button> '+n+' <button data-inc="'+esc(id)+'">+</button></div><b>'+money(p.price*n)+"</b></div>";
  }).join(""):"<p>Tu bolsa está vacía. Explora los productos y agrega tus favoritos ✦</p>";
  $("total").textContent=money(total);
  document.querySelectorAll("[data-dec]").forEach(b=>b.onclick=()=>{const id=b.dataset.dec;if(--cart[id]<=0)delete cart[id];renderCart()});
@@ -201,7 +210,7 @@ async function importExcel(file){
 
 function renderAdminProducts(){
  if(!$("adminProducts"))return;
- $("adminProducts").innerHTML=products.map(p=>'<div class="admin-row"><div><b>'+esc(p.name)+(p.tone?' · '+esc(p.tone):'')+'</b><small>'+esc(p.ref)+" · "+esc(p.cat)+" · Stock "+p.stock+" · "+money(p.price)+'</small><small class="photo-state">Foto 1: '+(p.image_key?"Cargada":"Sin foto")+' · Foto 2: '+(p.image_key_2?"Cargada":"Sin foto")+'</small></div><div class="photo-actions"><label class="photo-btn">Subir foto 1<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="1" data-product="'+esc(p.id)+'" hidden></label><label class="photo-btn photo-secondary">Subir foto 2<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="2" data-product="'+esc(p.id)+'" hidden></label></div></div>').join("");
+ $("adminProducts").innerHTML=products.map(p=>'<div class="admin-row"><div><b>'+esc(productTitle(p))+(p.tone?' · '+esc(p.tone):'')+'</b><small>'+esc(p.ref)+" · "+esc(p.cat)+" · Stock "+p.stock+" · "+money(p.price)+'</small><small class="photo-state">Foto 1: '+(p.image_key?"Cargada":"Sin foto")+' · Foto 2: '+(p.image_key_2?"Cargada":"Sin foto")+'</small></div><div class="photo-actions"><label class="photo-btn">Subir foto 1<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="1" data-product="'+esc(p.id)+'" hidden></label><label class="photo-btn photo-secondary">Subir foto 2<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="2" data-product="'+esc(p.id)+'" hidden></label></div></div>').join("");
  document.querySelectorAll("[data-photo]").forEach(input=>input.onchange=async()=>{
   const file=input.files[0],p=products.find(x=>String(x.id)===input.dataset.product),slot=input.dataset.photo;if(!file||!p)return;
   if(file.size>5*1024*1024){alert("La imagen debe pesar máximo 5 MB.");input.value="";return}
@@ -215,7 +224,7 @@ function renderAdminProducts(){
 
 
 $("openCart").onclick=()=>drawer(true);if($("openCartNav"))$("openCartNav").onclick=e=>{e.preventDefault();drawer(true)};$("close").onclick=()=>drawer(false);$("shade").onclick=()=>drawer(false);$("search").oninput=renderProducts;$("sort").onchange=renderProducts;$("adminToggle").onclick=openAdmin;$("adminLogin").onsubmit=login;$("loginClose").onclick=closeLogin;$("loginShade").onclick=e=>{if(e.target===$("loginShade"))closeLogin()};$("importExcelBtn").onclick=()=>$("excelFile").click();$("excelFile").onchange=e=>importExcel(e.target.files[0]);$("refreshAdmin").onclick=()=>{loadProducts().catch(err=>$("importStatus").textContent=err.message)};$("adminLogout").onclick=logout;
-$("send").onclick=()=>{const entries=Object.entries(cart);if(!entries.length)return alert("Agrega productos a tu bolsa.");let total=0;const lines=entries.map(([id,n])=>{const p=products.find(x=>String(x.id)===id);if(!p)return "";total+=p.price*n;return "• "+p.name+(p.tone?" — Tono: "+p.tone:"")+" ("+p.ref+") x"+n+" — "+money(p.price*n)}).filter(Boolean);const msg="Hola, quiero hacer este pedido de GLOW 3:\n\n"+lines.join("\n")+"\n\nTotal: "+money(total)+"\n¿Me confirman disponibilidad y entrega?";window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(msg),"_blank")};
+$("send").onclick=()=>{const entries=Object.entries(cart);if(!entries.length)return alert("Agrega productos a tu bolsa.");let total=0;const lines=entries.map(([id,n])=>{const p=products.find(x=>String(x.id)===id);if(!p)return "";total+=p.price*n;return "• "+productTitle(p)+(p.tone?" — Tono: "+p.tone:"")+" ("+p.ref+") x"+n+" — "+money(p.price*n)}).filter(Boolean);const msg="Hola, quiero hacer este pedido de GLOW 3:\n\n"+lines.join("\n")+"\n\nTotal: "+money(total)+"\n¿Me confirman disponibilidad y entrega?";window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(msg),"_blank")};
 initGlowEnhancements();loadProducts().catch(err=>{$("products").innerHTML='<p class="load-error">No fue posible cargar el catálogo. Verifica tu conexión e intenta recargar la página.</p>';console.error(err)});
 
 
