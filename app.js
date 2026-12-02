@@ -7,10 +7,19 @@ const money = n => new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP
 sessionStorage.removeItem(TOKEN_KEY); let products=[], category="Todos", cart={}, adminToken="", selectedVariants={};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function normalizeTone(value) {
+  return String(value ?? "").trim().replace(/^TONO\\s*/i, "").trim();
+}
 function productTitle(p) {
+  const name = String(p.name || "").trim();
+  const tone = normalizeTone(p.tone);
+  if (!tone) return name;
+  const escapedTone = tone.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\function productTitle(p) {
   const name = String(p.name || "").trim();
   if (!p.tone) return name;
   return name.replace(/\\s+TONO\\s+[^\\s]+\\s*$/i, "").trim() || name;
+}");
+  return name.replace(new RegExp("\\\\s*TONO\\\\s*" + escapedTone + "\\\\s*$", "i"), "").trim() || name;
 }
 const imageUrl = key => key ? API_BASE+"/api/image?key="+encodeURIComponent(key) : "https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3";
 function fromApi(p){return {id:p.id,ref:p.reference,name:p.name,cat:p.category||"Otros",tone:p.tone||"",description:p.description||"",price:Number(p.price)||0,stock:Number(p.stock)||0,image_key:p.image_key||"",image_key_2:p.image_key_2||"",img:imageUrl(p.image_key),img2:p.image_key_2?imageUrl(p.image_key_2):""}}
@@ -159,7 +168,7 @@ function parseExcel(file){
      const headers=cells.map(normalize),ri=findColumn(headers,aliases.reference),si=findColumn(headers,aliases.stock),ni=findColumn(headers,aliases.name);
      if(ri>=0&&si>=0&&ni>=0){columns={ri,si,ni,ti:findColumn(headers,aliases.tone),di:findColumn(headers,aliases.detail),pi:findColumn(headers,aliases.price)};continue}
      if(!columns)continue;
-     const reference=cells[columns.ri],name=cells[columns.ni],tone=columns.ti>=0?cells[columns.ti]:"";
+     const reference=cells[columns.ri],name=cells[columns.ni],tone=columns.ti>=0?normalizeTone(cells[columns.ti]):"";
      if(!reference||!name)continue;
      const stock=Number(cells[columns.si].replace(/[^0-9-]/g,""));
      if(!Number.isInteger(stock)||stock<0)throw new Error("Stock inválido para "+reference+(tone?" / "+tone:"")+". Usa un entero igual o mayor que cero.");
