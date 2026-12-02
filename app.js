@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(Number(n)||0);
 sessionStorage.removeItem(TOKEN_KEY); let products=[], category="Todos", cart={}, adminToken="", selectedVariants={};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const normalize = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const normalize = s => String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim();
 function normalizeTone(value) {
   return String(value ?? "").trim().replace(/^TONO\\s*/i, "").trim();
 }
@@ -14,12 +14,11 @@ function productTitle(p) {
   const name = String(p.name || "").trim();
   const tone = normalizeTone(p.tone);
   if (!tone) return name;
-  const escapedTone = tone.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\function productTitle(p) {
-  const name = String(p.name || "").trim();
-  if (!p.tone) return name;
-  return name.replace(/\\s+TONO\\s+[^\\s]+\\s*$/i, "").trim() || name;
-}");
-  return name.replace(new RegExp("\\\\s*TONO\\\\s*" + escapedTone + "\\\\s*$", "i"), "").trim() || name;
+  const marker = name.toUpperCase().lastIndexOf("TONO");
+  if (marker >= 0 && normalize(name.slice(marker + 4)) === normalize(tone)) {
+    return name.slice(0, marker).trim() || name;
+  }
+  return name;
 }
 const imageUrl = key => key ? API_BASE+"/api/image?key="+encodeURIComponent(key) : "https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3";
 function fromApi(p){return {id:p.id,ref:p.reference,name:p.name,cat:p.category||"Otros",tone:p.tone||"",description:p.description||"",price:Number(p.price)||0,stock:Number(p.stock)||0,image_key:p.image_key||"",image_key_2:p.image_key_2||"",img:imageUrl(p.image_key),img2:p.image_key_2?imageUrl(p.image_key_2):""}}
