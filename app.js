@@ -215,16 +215,93 @@ async function importExcel(file){
 
 function renderAdminProducts(){
  if(!$("adminProducts"))return;
- $("adminProducts").innerHTML=products.map(p=>'<div class="admin-row"><div><b>'+esc(productTitle(p))+(p.tone?' · '+esc(p.tone):'')+'</b><small>'+esc(p.ref)+" · "+esc(p.cat)+" · Stock "+p.stock+" · "+money(p.price)+'</small><small class="photo-state">Foto 1: '+(p.image_key?"Cargada":"Sin foto")+' · Foto 2: '+(p.image_key_2?"Cargada":"Sin foto")+'</small></div><div class="photo-actions"><label class="photo-btn">Subir foto 1<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="1" data-product="'+esc(p.id)+'" hidden></label><label class="photo-btn photo-secondary">Subir foto 2<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="2" data-product="'+esc(p.id)+'" hidden></label></div></div>').join("");
+
+ $("adminProducts").innerHTML=products.map(p=>
+  '<div class="admin-row"><div>'+
+  '<b>'+esc(productTitle(p))+(p.tone?' · '+esc(p.tone):'')+'</b>'+
+  '<small>'+esc(p.ref)+" · "+esc(p.cat)+" · Stock "+p.stock+" · "+money(p.price)+'</small>'+
+  '<small class="photo-state">Foto 1: '+(p.image_key?"Cargada":"Sin foto")+' · Foto 2: '+(p.image_key_2?"Cargada":"Sin foto")+'</small>'+
+  '</div><div class="photo-actions">'+
+  '<label class="photo-btn">Subir foto 1<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="1" data-product="'+esc(p.id)+'" hidden></label>'+
+  (p.image_key?'<button type="button" class="photo-btn" data-delete-photo="1" data-product="'+esc(p.id)+'">Eliminar foto 1</button>':'')+
+  '<label class="photo-btn photo-secondary">Subir foto 2<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="2" data-product="'+esc(p.id)+'" hidden></label>'+
+  (p.image_key_2?'<button type="button" class="photo-btn" data-delete-photo="2" data-product="'+esc(p.id)+'">Eliminar foto 2</button>':'')+
+  '</div></div>'
+ ).join("");
+
  document.querySelectorAll("[data-photo]").forEach(input=>input.onchange=async()=>{
-  const file=input.files[0],p=products.find(x=>String(x.id)===input.dataset.product),slot=input.dataset.photo;if(!file||!p)return;
-  if(file.size>5*1024*1024){alert("La imagen debe pesar máximo 5 MB.");input.value="";return}
-  const form=new FormData();form.append("file",file);form.append("productId",String(p.id));form.append("slot",slot);
-  const status=$("importStatus");status.textContent="Subiendo fotografía "+slot+" de "+p.name+(p.tone?" · "+p.tone:"")+"…";
-  try{await api("/api/admin/upload-image",{method:"POST",body:form});await loadProducts();status.textContent="Fotografía "+slot+" actualizada para "+p.name+(p.tone?" · "+p.tone:"")+"."}
-  catch(err){status.textContent=err.message||"No se pudo subir la imagen."}
-  finally{input.value=""}
+  const file=input.files[0];
+  const p=products.find(x=>String(x.id)===input.dataset.product);
+  const slot=input.dataset.photo;
+
+  if(!file||!p)return;
+
+  if(file.size>5*1024*1024){
+   alert("La imagen debe pesar máximo 5 MB.");
+   input.value="";
+   return;
+  }
+
+  const form=new FormData();
+  form.append("file",file);
+  form.append("productId",String(p.id));
+  form.append("slot",slot);
+
+  const status=$("importStatus");
+  status.textContent="Subiendo fotografía "+slot+" de "+p.name+"…";
+
+  try{
+   await api("/api/admin/upload-image",{
+    method:"POST",
+    body:form
+   });
+
+   await loadProducts();
+   status.textContent="Fotografía "+slot+" actualizada correctamente.";
+  }catch(err){
+   status.textContent=err.message||"No se pudo subir la imagen.";
+  }finally{
+   input.value="";
+  }
  });
+
+ // Eliminar fotografías individualmente
+ document.querySelectorAll("[data-delete-photo]").forEach(button=>
+  button.onclick=async()=>{
+   const productId=button.dataset.product;
+   const slot=button.dataset.deletePhoto;
+   const p=products.find(x=>String(x.id)===productId);
+
+   if(!p)return;
+
+   const name=productTitle(p)+(p.tone?" · "+p.tone:"");
+
+   if(!confirm("¿Seguro que deseas eliminar la foto "+slot+" de "+name+"?"))return;
+
+   const status=$("importStatus");
+   status.textContent="Eliminando fotografía "+slot+"…";
+   button.disabled=true;
+
+   try{
+    const result=await api("/api/admin/delete-image",{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({
+      productId:Number(productId),
+      slot:slot
+     })
+    });
+
+    if(!result.success)throw new Error(result.error||"No se pudo eliminar la fotografía.");
+
+    await loadProducts();
+    status.textContent="Fotografía "+slot+" eliminada correctamente.";
+   }catch(err){
+    status.textContent=err.message||"Error al eliminar la fotografía.";
+    button.disabled=false;
+   }
+  }
+ );
 }
 
 
