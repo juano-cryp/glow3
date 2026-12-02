@@ -9,12 +9,8 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const normalize = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 function productTitle(p) {
   const name = String(p.name || "").trim();
-  const tone = String(p.tone || "").trim();
-  if (!tone) return name;
-  const suffix = " TONO " + tone;
-  return normalize(name).endsWith(normalize(suffix))
-    ? name.slice(0, -suffix.length).trim()
-    : name;
+  if (!p.tone) return name;
+  return name.replace(/\\s+TONO\\s+[^\\s]+\\s*$/i, "").trim() || name;
 }
 const imageUrl = key => key ? API_BASE+"/api/image?key="+encodeURIComponent(key) : "https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3";
 function fromApi(p){return {id:p.id,ref:p.reference,name:p.name,cat:p.category||"Otros",tone:p.tone||"",description:p.description||"",price:Number(p.price)||0,stock:Number(p.stock)||0,image_key:p.image_key||"",image_key_2:p.image_key_2||"",img:imageUrl(p.image_key),img2:p.image_key_2?imageUrl(p.image_key_2):""}}
@@ -46,7 +42,7 @@ function renderProducts(){
  $("products").innerHTML=groups.map(group=>{
   const p=selectedVariant(group),hasTones=group.variants.filter(v=>v.tone);
   const toneControls=hasTones.length>1?'<div class="tone-picker" aria-label="Seleccionar tono">'+group.variants.map(v=>v.tone?'<button type="button" class="tone-chip '+(String(v.id)===String(p.id)?"active":"")+'" data-tone="'+esc(group.key)+'" data-variant="'+esc(v.id)+'" title="'+esc(v.tone)+'">'+esc(v.tone)+'</button>':"").join("")+'</div>':"";
-  return '<article class="card" data-card-ref="'+esc(group.key)+'"><button class="product-open" type="button" data-detail="'+esc(p.id)+'" aria-label="Ver detalles de '+esc(productTitle(p))+'"><img src="'+esc(p.img)+'" alt="'+esc(productTitle(p))+'" loading="lazy" onerror="this.src=\'https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3\'"><span class="detail-hint">Ver producto '+(p.img2?'· 2 fotos':'· Detalles')+' ↗</span></button><div class="info"><small>'+esc(p.cat)+" · "+esc(p.ref)+'</small><h3>'+esc(productTitle(p))+'</h3>'+toneControls+'<p class="variant-description">'+(p.tone?"Tono: "+esc(p.tone):esc(p.description||""))+'</p><div class="row"><b>'+money(p.price)+'</b><button class="add" data-add="'+esc(p.id)+'" '+(p.stock<=0?"disabled":"")+">"+(p.stock>0?"＋":"–")+'</button></div><div class="stock">'+(p.stock>0?"Disponible · "+p.stock:"Agotado")+"</div></div></article>";
+  return '<article class="card" data-card-ref="'+esc(group.key)+'"><button class="product-open" type="button" data-detail="'+esc(p.id)+'" aria-label="Ver detalles de '+esc(productTitle(p))+'"><img src="'+esc(p.img)+'" alt="'+esc(productTitle(p))+'" loading="lazy" onerror="this.src=\'https://placehold.co/600x600/f8edf0/8f4d60?text=GLOW+3\'"><span class="detail-hint">Ver producto '+(p.img2?'· 2 fotos':'· Detalles')+' ↗</span></button><div class="info"><small>'+esc(p.cat)+" · "+esc(p.ref)+'</small><h3>'+esc(productTitle(p))+'</h3>'+toneControls+'<p class="variant-description">'+esc(p.description||"")+'</p><div class="row"><b>'+money(p.price)+'</b><button class="add" data-add="'+esc(p.id)+'" '+(p.stock<=0?"disabled":"")+">"+(p.stock>0?"＋":"–")+'</button></div><div class="stock">'+(p.stock>0?"Disponible · "+p.stock:"Agotado")+"</div></div></article>";
  }).join("")||"<p>No hay productos que coincidan con tu búsqueda.</p>";
  document.querySelectorAll("[data-tone]").forEach(button=>button.onclick=()=>{
   selectedVariants[button.dataset.tone]=button.dataset.variant;
