@@ -6,9 +6,10 @@ const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(Number(n)||0);
 sessionStorage.removeItem(TOKEN_KEY); let products=[], category="Todos", cart={}, adminToken="", selectedVariants={};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const normalize = s => String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim();
+const normalize = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 function normalizeTone(value) {
-  return String(value ?? "").trim().replace(/^TONO\\s*/i, "").trim();
+  const tone = String(value ?? "").trim();
+  return tone.toUpperCase().startsWith("TONO") ? tone.slice(4).trim() : tone;
 }
 function productTitle(p) {
   const name = String(p.name || "").trim();
